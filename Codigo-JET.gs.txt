@@ -1,0 +1,47 @@
+// Cole no arquivo Código.gs de um projeto aberto pela planilha do evento.
+// Execute configurarJET uma vez no editor e autorize o acesso à planilha.
+function configurarJET() {
+  const planilha = SpreadsheetApp.getActiveSpreadsheet();
+  if (!planilha) throw new Error('Abra o Apps Script pelo menu Extensões da planilha.');
+  const aba = planilha.getSheetByName('Inscrições JET') || planilha.insertSheet('Inscrições JET');
+  const cabecalho = ['Data e hora', 'Nome completo', 'Telefone', 'Protocolo'];
+  if (aba.getLastRow() === 0) {
+    aba.appendRow(cabecalho);
+    aba.setFrozenRows(1);
+    aba.getRange('A1:D1').setBackground('#254834').setFontColor('white').setFontWeight('bold');
+    aba.setColumnWidths(1, 4, 190);
+  } else if (JSON.stringify(aba.getRange('A1:D1').getValues()[0]) !== JSON.stringify(cabecalho)) {
+    throw new Error('A aba Inscrições JET já tem outro cabeçalho. Renomeie a aba existente antes de continuar.');
+  }
+  PropertiesService.getScriptProperties().setProperty('JET_PLANILHA', planilha.getId());
+}
+function doPost(e) {
+  const resposta = ok => ContentService.createTextOutput(JSON.stringify({ok: ok})).setMimeType(ContentService.MimeType.JSON);
+  const p = (e && e.parameter) || {};
+  const nome = String(p.nome || '').trim().replace(/\s+/g, ' ');
+  const telefone = String(p.telefone || '');
+  const id = String(p.id || '');
+  if (nome.length > 120 || !/^\p{L}[^\d<>]*\s+\p{L}[^\d<>]*$/u.test(nome) ||
+      !/^\d{10,11}$/.test(telefone) || !/^[a-f0-9-]{36}$/i.test(id)) return resposta(false);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return resposta(false);
+  try {
+    const planilha = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('JET_PLANILHA'));
+    const aba = planilha.getSheetByName('Inscrições JET');
+    const ultima = aba.getLastRow();
+    if (ultima > 1 && aba.getRange(2, 4, ultima - 1, 1).createTextFinder(id).matchEntireCell(true).findNext()) return resposta(true);
+    aba.getRange(ultima + 1, 2, 1, 3).setNumberFormat('@');
+    aba.getRange(ultima + 1, 1, 1, 4).setValues([[new Date(), nome, telefone, id]]);
+    SpreadsheetApp.flush();
+    return resposta(true);
+  } catch (erro) {
+    console.error('Falha na gravação de inscrição JET.');
+    return resposta(false);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+AKfycbwqa2XRF60JjgM8wXn59Yy4Rjt8pfMek0w2ESdRh22qKRwTdCaA-VJ0rlbOjAARWRkc
+
+https://script.google.com/macros/s/AKfycbwqa2XRF60JjgM8wXn59Yy4Rjt8pfMek0w2ESdRh22qKRwTdCaA-VJ0rlbOjAARWRkc/exec
